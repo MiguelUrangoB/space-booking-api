@@ -12,6 +12,66 @@ class BookingController extends Controller
 {
     /**
      * Display a listing of bookings for the authenticated user.
+     *
+     * @OA\Get(
+     *     path="/api/bookings",
+     *     tags={"Bookings"},
+     *     summary="List user's bookings",
+     *     description="Get a paginated list of bookings for the authenticated user",
+     *     security={{"bearerAuth":{}}},
+     *     @OA\Parameter(
+     *         name="status",
+     *         in="query",
+     *         description="Filter by booking status",
+     *         required=false,
+     *         @OA\Schema(type="string", enum={"pending","confirmed","cancelled","completed"})
+     *     ),
+     *     @OA\Parameter(
+     *         name="start_date",
+     *         in="query",
+     *         description="Filter by start date (YYYY-MM-DD)",
+     *         required=false,
+     *         @OA\Schema(type="string", format="date")
+     *     ),
+     *     @OA\Parameter(
+     *         name="end_date",
+     *         in="query",
+     *         description="Filter by end date (YYYY-MM-DD)",
+     *         required=false,
+     *         @OA\Schema(type="string", format="date")
+     *     ),
+     *     @OA\Parameter(
+     *         name="upcoming",
+     *         in="query",
+     *         description="Show only upcoming bookings",
+     *         required=false,
+     *         @OA\Schema(type="boolean")
+     *     ),
+     *     @OA\Parameter(
+     *         name="per_page",
+     *         in="query",
+     *         description="Items per page",
+     *         required=false,
+     *         @OA\Schema(type="integer", default=15)
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="List of bookings",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(
+     *                 property="data",
+     *                 type="object",
+     *                 @OA\Property(property="data", type="array", @OA\Items(ref="#/components/schemas/Booking")),
+     *                 @OA\Property(property="current_page", type="integer"),
+     *                 @OA\Property(property="last_page", type="integer"),
+     *                 @OA\Property(property="per_page", type="integer"),
+     *                 @OA\Property(property="total", type="integer")
+     *             )
+     *         )
+     *     ),
+     *     @OA\Response(response=401, description="Unauthorized")
+     * )
      */
     public function index(Request $request)
     {
@@ -46,6 +106,41 @@ class BookingController extends Controller
 
     /**
      * Store a newly created booking.
+     *
+     * @OA\Post(
+     *     path="/api/bookings",
+     *     tags={"Bookings"},
+     *     summary="Create a new booking",
+     *     description="Create a new booking for a space",
+     *     security={{"bearerAuth":{}}},
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             required={"space_id","title","booking_date","start_time","end_time"},
+     *             @OA\Property(property="space_id", type="integer", example=1),
+     *             @OA\Property(property="title", type="string", maxLength=255, example="Reunión de equipo"),
+     *             @OA\Property(property="description", type="string", example="Reunión semanal del equipo"),
+     *             @OA\Property(property="booking_date", type="string", format="date", example="2025-12-26"),
+     *             @OA\Property(property="start_time", type="string", format="time", example="10:00"),
+     *             @OA\Property(property="end_time", type="string", format="time", example="11:30"),
+     *             @OA\Property(property="attendees", type="integer", minimum=1, example=8),
+     *             @OA\Property(property="notes", type="string", example="Necesitamos café")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=201,
+     *         description="Booking created successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="message", type="string", example="Booking created successfully"),
+     *             @OA\Property(property="data", ref="#/components/schemas/Booking")
+     *         )
+     *     ),
+     *     @OA\Response(response=400, description="Space not available or capacity exceeded"),
+     *     @OA\Response(response=409, description="Time slot not available"),
+     *     @OA\Response(response=422, description="Validation error", @OA\JsonContent(ref="#/components/schemas/ValidationErrorResponse")),
+     *     @OA\Response(response=401, description="Unauthorized")
+     * )
      */
     public function store(Request $request)
     {
@@ -138,6 +233,32 @@ class BookingController extends Controller
 
     /**
      * Display the specified booking.
+     *
+     * @OA\Get(
+     *     path="/api/bookings/{id}",
+     *     tags={"Bookings"},
+     *     summary="Get a booking by ID",
+     *     description="Retrieve detailed information about a specific booking",
+     *     security={{"bearerAuth":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         description="Booking ID",
+     *         required=true,
+     *         @OA\Schema(type="integer")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Booking details",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="data", ref="#/components/schemas/Booking")
+     *         )
+     *     ),
+     *     @OA\Response(response=403, description="Unauthorized - booking belongs to another user"),
+     *     @OA\Response(response=404, description="Booking not found"),
+     *     @OA\Response(response=401, description="Unauthorized")
+     * )
      */
     public function show(Request $request, Booking $booking)
     {
@@ -161,6 +282,48 @@ class BookingController extends Controller
 
     /**
      * Update the specified booking.
+     *
+     * @OA\Put(
+     *     path="/api/bookings/{id}",
+     *     tags={"Bookings"},
+     *     summary="Update a booking",
+     *     description="Update an existing booking (cannot update cancelled or completed bookings)",
+     *     security={{"bearerAuth":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         description="Booking ID",
+     *         required=true,
+     *         @OA\Schema(type="integer")
+     *     ),
+     *     @OA\RequestBody(
+     *         required=true,
+     *         @OA\JsonContent(
+     *             @OA\Property(property="title", type="string", maxLength=255),
+     *             @OA\Property(property="description", type="string"),
+     *             @OA\Property(property="booking_date", type="string", format="date"),
+     *             @OA\Property(property="start_time", type="string", format="time"),
+     *             @OA\Property(property="end_time", type="string", format="time"),
+     *             @OA\Property(property="attendees", type="integer", minimum=1),
+     *             @OA\Property(property="notes", type="string")
+     *         )
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Booking updated successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="message", type="string", example="Booking updated successfully"),
+     *             @OA\Property(property="data", ref="#/components/schemas/Booking")
+     *         )
+     *     ),
+     *     @OA\Response(response=400, description="Cannot update cancelled or completed booking"),
+     *     @OA\Response(response=409, description="Time slot not available"),
+     *     @OA\Response(response=422, description="Validation error"),
+     *     @OA\Response(response=403, description="Unauthorized - booking belongs to another user"),
+     *     @OA\Response(response=404, description="Booking not found"),
+     *     @OA\Response(response=401, description="Unauthorized")
+     * )
      */
     public function update(Request $request, Booking $booking)
     {
@@ -253,6 +416,34 @@ class BookingController extends Controller
 
     /**
      * Cancel the specified booking.
+     *
+     * @OA\Patch(
+     *     path="/api/bookings/{id}/cancel",
+     *     tags={"Bookings"},
+     *     summary="Cancel a booking",
+     *     description="Cancel an existing booking (cannot cancel already cancelled or completed bookings)",
+     *     security={{"bearerAuth":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         description="Booking ID",
+     *         required=true,
+     *         @OA\Schema(type="integer")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Booking cancelled successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="message", type="string", example="Booking cancelled successfully"),
+     *             @OA\Property(property="data", ref="#/components/schemas/Booking")
+     *         )
+     *     ),
+     *     @OA\Response(response=400, description="Booking is already cancelled or completed"),
+     *     @OA\Response(response=403, description="Unauthorized - booking belongs to another user"),
+     *     @OA\Response(response=404, description="Booking not found"),
+     *     @OA\Response(response=401, description="Unauthorized")
+     * )
      */
     public function cancel(Request $request, Booking $booking)
     {
@@ -291,6 +482,32 @@ class BookingController extends Controller
 
     /**
      * Remove the specified booking.
+     *
+     * @OA\Delete(
+     *     path="/api/bookings/{id}",
+     *     tags={"Bookings"},
+     *     summary="Delete a booking",
+     *     description="Permanently delete a booking",
+     *     security={{"bearerAuth":{}}},
+     *     @OA\Parameter(
+     *         name="id",
+     *         in="path",
+     *         description="Booking ID",
+     *         required=true,
+     *         @OA\Schema(type="integer")
+     *     ),
+     *     @OA\Response(
+     *         response=200,
+     *         description="Booking deleted successfully",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="message", type="string", example="Booking deleted successfully")
+     *         )
+     *     ),
+     *     @OA\Response(response=403, description="Unauthorized - booking belongs to another user"),
+     *     @OA\Response(response=404, description="Booking not found"),
+     *     @OA\Response(response=401, description="Unauthorized")
+     * )
      */
     public function destroy(Request $request, Booking $booking)
     {
@@ -314,6 +531,23 @@ class BookingController extends Controller
 
     /**
      * Get booking statistics for the user.
+     *
+     * @OA\Get(
+     *     path="/api/bookings/statistics",
+     *     tags={"Bookings"},
+     *     summary="Get booking statistics",
+     *     description="Get booking statistics for the authenticated user",
+     *     security={{"bearerAuth":{}}},
+     *     @OA\Response(
+     *         response=200,
+     *         description="User booking statistics",
+     *         @OA\JsonContent(
+     *             @OA\Property(property="success", type="boolean", example=true),
+     *             @OA\Property(property="data", ref="#/components/schemas/BookingStatistics")
+     *         )
+     *     ),
+     *     @OA\Response(response=401, description="Unauthorized")
+     * )
      */
     public function statistics(Request $request)
     {
